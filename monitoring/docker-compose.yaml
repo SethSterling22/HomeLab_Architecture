@@ -122,6 +122,13 @@ services:
       # "Idle auto-shutdown". A protected node with auto-shutdown enabled but
       # broken WOL is a self-inflicted outage.
       CONTROL_API_ALLOW_SHUTDOWN_AERY: "${CONTROL_API_ALLOW_SHUTDOWN_AERY:-false}"
+      # Same idea, higher stakes: Sadida is the k3s control-plane, the
+      # Ollama GPU host, AND the Proxmox hypervisor itself. Only set this to
+      # true in .env after a REAL poweroff+WOL round trip is confirmed — see
+      # monitoring/README.md, "Adding Sadida to wake/shutdown". This same
+      # variable also gates scripts/wol/shutdown.sh's own master-protection
+      # check directly (it reads this env var too), so both layers agree.
+      CONTROL_API_ALLOW_SHUTDOWN_SADIDA: "${CONTROL_API_ALLOW_SHUTDOWN_SADIDA:-false}"
       KUBECONFIG: /home/control/.kube/config
     volumes:
       # The WOL scripts themselves, straight from this repository.
@@ -188,7 +195,11 @@ services:
       WAKE_PROXY_PORT: "8093"
       WAKE_PROXY_ADMIN_PORT: "8094"
       WAKE_PROXY_NODE: "aery"
-      WAKE_PROXY_TARGET_HOST: "${WAKE_PROXY_TARGET_HOST:-aery.stegosaurus-panga.ts.net}"
+      # Raw Tailscale IP, not the MagicDNS hostname: that hostname stopped
+      # resolving correctly at some point (fell through to public DNS,
+      # returning an unrelated anycast IP instead of failing loudly) — see
+      # scripts/wol/wake.sh for the same issue hit via Wake-on-LAN.
+      WAKE_PROXY_TARGET_HOST: "${WAKE_PROXY_TARGET_HOST:-100.98.226.8}"
       WAKE_PROXY_TARGET_PORT: "${WAKE_PROXY_TARGET_PORT:-8080}"
       CONTROL_API_URL: "http://localhost:8090"
       CONTROL_API_TOKEN: "${CONTROL_API_TOKEN:?set CONTROL_API_TOKEN in .env}"
@@ -249,6 +260,34 @@ services:
     # no shell/wget/curl), so there is nothing to exec a check with. Reachability
     # is instead verified externally by the Prometheus `shelly-power` scrape
     # job's own `up` metric.
+
+  nut-exporter:
+    # Bridges the CyberPower S175UC UPS's status into Prometheus text format,
+    # via NUT (Network UPS Tools). The UPS itself is wired via USB into
+    # Aery, NOT into Ocra — Aery is physically close to the UPS, Ocra is not
+    # (see docs/nut-ups-monitoring.md). NUT's client-server model means this
+    # container never touches USB: it makes an OUTBOUND network call to
+    # Aery's own `upsd` on port 3493 (NUT's own protocol, unrelated to
+    # HTTP/Prometheus), so — unlike control-api — it needs no special
+    # networking and runs on the default bridge network, same as
+    # shelly-exporter above.
+    image: druggeri/nut_exporter:3.3.0
+    container_name: homelab_nut_exporter
+    restart: unless-stopped
+    environment:
+      NUT_EXPORTER_SERVER: "${NUT_UPS_HOST:?set NUT_UPS_HOST in .env — Aery's Tailscale IP}"
+      NUT_EXPORTER_SERVERPORT: "3493"
+      # battery.runtime and ups.realpower are requested in case the S175UC
+      # reports them, but most consumer AVR units only reliably expose
+      # charge/load/status — a variable the UPS doesn't support simply does
+      # not appear as a metric, it does not error the scrape.
+      NUT_EXPORTER_VARIABLES: "battery.charge,battery.runtime,battery.voltage,battery.voltage.nominal,input.voltage,input.voltage.nominal,ups.load,ups.realpower,ups.status"
+    ports:
+      - "9199:9199"
+    # No healthcheck: same reasoning as shelly-exporter above — this is a
+    # scratch-based image with no shell to exec a check with. Reachability
+    # is verified externally via the `nut-ups` Prometheus job's own `up`
+    # metric.
 
 volumes:
   prometheus_data:

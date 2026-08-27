@@ -15,6 +15,7 @@ Implements **Phases 0, 1, 2 and 3** of `docs/monitoring-stack-plan.md`.
 | **GPU** | Real watts, utilization, temperature and memory on Sadida's RTX 3050 (`nvidia_gpu_exporter`) — the one non-modelled power number in the stack |
 | **Energy** | Estimated watts per node, kWh and **USD cost** over any time range, projected monthly cost |
 | **Grid power** | Real measured watts for the WHOLE fleet from a Shelly smart plug, compared live against the software model, plus outage detection (Phase 3) |
+| **UPS** | Battery charge, load % and on-line/on-battery status from a CyberPower S175UC UPS (a smaller, different subset of nodes than the Shelly above), via NUT (Phase 4) — see `docs/nut-ups-monitoring.md` |
 | **Control** | Wake / shut down buttons, with confirmation, wired to `scripts/wol/` |
 | **Idle auto-shutdown** | Nodes go to sleep on their own after a configurable period of near-zero network traffic |
 | **Wake-on-demand** | Sleeping nodes wake themselves: a reverse proxy for Aery/Nextcloud, pod-pressure detection for the k3s workers — see "Wake-on-demand" below |
@@ -146,6 +147,20 @@ numbers instead of a fleet total).
    `http://<shelly-ip>/` or `http://admin:<password>@<shelly-ip>/` if RPC
    auth is enabled on the device.
 
+### 2c. Set up the CyberPower UPS (Phase 4, optional)
+
+A CyberPower S175UC UPS wired into a subset of the fleet (Sadida/Sram/Sacro/
+Aery, physically near the UPS, not Ocra). Unlike the Shelly, this is a real
+battery backup, not just a meter — see `docs/nut-ups-monitoring.md` for the
+full write-up (why the USB cable lives on Aery, not Ocra, and what NUT's
+client-server split means here).
+
+```bash
+ansible-playbook ansible/playbooks/nut-ups.yml   # provisions Aery's side
+```
+
+Then set `NUT_UPS_HOST` in `.env` (Aery's Tailscale IP) before step 3 below.
+
 ### 3. Configure and launch
 
 ```bash
@@ -169,12 +184,13 @@ curl -s localhost:8092/health                                # idle-shutdown dae
 curl -s localhost:8093/health                                # wake-proxy (public entry)
 curl -s localhost:8094/health                                # wake-proxy (admin/metrics)
 curl -s localhost:8095/health                                # k3s-autowake
+curl -s 'localhost:9199/ups_metrics?ups=cyberpower' | grep network_ups_tools_ups_status # nut-exporter
 curl -s localhost:9090/api/v1/targets | grep -o '"job":"[^"]*"' | sort -u
 ```
 
 The last command should list `nodes`, `process-exporter`, `nvidia-gpu-exporter`,
-`control-api`, `prometheus`, `shelly-power`, `idle-shutdown`, `wake-proxy` and
-`k3s-autowake`.
+`control-api`, `prometheus`, `shelly-power`, `nut-ups`, `idle-shutdown`,
+`wake-proxy` and `k3s-autowake`.
 
 Then open Grafana at `http://ocra.stegosaurus-panga.ts.net:3000` → folder
 **HomeLab** → dashboard **HomeLab — Nodes, Power & Control**.
@@ -210,7 +226,8 @@ Four layers, in order:
 2. **Hardcoded allowlist.** Only the six known node names are accepted; anything
    else is rejected before execution.
 3. **Shutdown is opt-in per node.** Blocked by default for:
-   - `sadida` — k3s control-plane and the Ollama GPU host
+   - `sadida` — k3s control-plane, the Ollama GPU host, **and the Proxmox
+     hypervisor itself**; wake is enabled (see below), shutdown is not
    - `ocra` — **runs Prometheus, Grafana and the Control API itself**; powering
      it off from its own dashboard would kill the dashboard mid-request
    - `aery` — Nextcloud and shared storage that other nodes mount
@@ -221,6 +238,55 @@ Four layers, in order:
 
 The token is stored in the Grafana **datasource** configuration, not in the
 dashboard JSON, so it stays server-side and never reaches the browser.
+
+### Adding Sadida to wake/shutdown
+
+Sadida (Proxmox hypervisor + k3s master + Ollama/GPU) was added to `wake.sh`
+and the dashboard in 2026-08, at the cost of being the most consequential
+node here to get wrong — if it does not come back from a poweroff, you lose
+the k3s API/scheduling AND the GPU AND the hypervisor itself until someone
+physically presses the power button.
+
+**Wake is enabled and safe to try directly from the dashboard** — same
+reasoning as everywhere else (see "Wake-on-demand" below): worst case it
+just doesn't respond and you go press the button yourself, no data loss.
+Sadida's MAC (`08:8f:c3:59:e9:9d`, its physical NIC bridged into `vmbr0`)
+is in `scripts/wol/wake.sh`'s `NODE_MACS`, but **Wake-on-LAN from a full
+poweroff has not been confirmed working** the way it has for every other
+node (Aery required a DKMS driver patch to get there — see
+`docs/aery-wol-alx-fix.md` — Sadida hasn't been tested at all yet). Before
+relying on it:
+
+1. Confirm WOL is enabled in Sadida's BIOS (something like "Wake on LAN" /
+   "PME event wake up" / "Power On By PCIE").
+2. From Sadida itself: `ethtool nic0` (or `sudo ethtool nic0`) and confirm
+   `Supports Wake-on: g` and `Wake-on: g` — if `Wake-on` shows something
+   else, enable it: `sudo ethtool -s nic0 wol g`, and make it persist across
+   reboots (a systemd unit or udev rule — see how `docs/aery-wol-alx-fix.md`
+   did this for Aery, same idea).
+3. Do a REAL test: `sudo poweroff` on Sadida, then `./scripts/wol/wake.sh
+   sadida` from another node (or the Wake button on the dashboard). Confirm
+   it actually comes back and rejoins k3s (`kubectl get nodes`).
+
+**Shutdown stays blocked until you deliberately set**
+`CONTROL_API_ALLOW_SHUTDOWN_SADIDA=true` in `.env` — and this should happen
+strictly AFTER step 3 above succeeds, never before. This single variable
+gates both the Control API (`control-api/server.js`) and `shutdown.sh`
+itself directly (it checks the same env var for its hardcoded
+master-protection, so running the script by hand without exporting the
+variable first stays blocked too — the two layers cannot get out of sync).
+
+One more manual step regardless of wake/shutdown: the Control API's
+dedicated SSH key (`CONTROL_API_SSH_KEY` in `.env`) needs to be authorized
+to log in, same as it already is on sram/xelor/sacro. Sadida has no `seth`
+user — Proxmox's only account is `root` — so authorize it there instead:
+
+```bash
+ssh-copy-id -i ./secrets/control_id_ed25519.pub root@100.123.206.35
+```
+
+(`sudo shutdown -h now` over that root session works with no sudoers
+change needed — PAM lets root run `sudo` without a password.)
 
 ---
 
@@ -410,10 +476,10 @@ promtool check rules  monitoring/prometheus/rules/*.yml
 
 ```
 monitoring/
-├── docker-compose.yaml            # Prometheus + Grafana + Control API + Shelly exporter + idle-shutdown + wake-proxy + k3s-autowake
+├── docker-compose.yaml            # Prometheus + Grafana + Control API + Shelly exporter + nut-exporter + idle-shutdown + wake-proxy + k3s-autowake
 ├── .env.example
 ├── prometheus/
-│   ├── prometheus.yml             # scrape targets (all nodes, by MagicDNS)
+│   ├── prometheus.yml             # scrape targets (all nodes, by raw Tailscale IP — see the file's own header comment)
 │   ├── rules/power-model.yml      # ⭐ per-node watt constants — edit to calibrate
 │   ├── rules/shelly-power.yml     # real measured watts + outage detection
 │   └── tests/                     # promtool unit tests (power-model, shelly-power)
@@ -448,7 +514,13 @@ monitoring/
   `N8N_METRICS=true`; the scrape jobs are already written and commented out in
   `prometheus/prometheus.yml`, ready to enable.
 - **Control button panel.** The wake/shutdown buttons use the Business Forms
-  panel (`volkovlabs-form-panel`). The API endpoints and safety logic are tested
-  end-to-end, but the panel's own option schema changes between plugin versions
-  — if the buttons do not submit on first run, open the panel editor and confirm
-  the request URL points at `/control/${payload.action}/${payload.node}`.
+  panel (`volkovlabs-form-panel`), submitting to the static URL
+  `/api/datasources/proxy/uid/homelab-control-api/control` (Grafana's own
+  datasource proxy — see the "Control API" datasource in
+  `grafana/provisioning/datasources/prometheus.yml`), with `{action, node}`
+  built by the panel's `getPayload` and sent as the request body. This
+  indirection exists because the panel's REST API update mode does its own
+  browser-side `fetch()` and does **not** support `${payload.x}` template
+  substitution in the URL field — only real Grafana dashboard/global
+  variables substitute there. If the buttons stop submitting after a plugin
+  upgrade, check `getPayload` and this URL first, in that order.

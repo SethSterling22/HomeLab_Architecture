@@ -8,7 +8,16 @@
 #   ./scripts/wol/wake.sh sram
 #   ./scripts/wol/wake.sh ocra
 #   ./scripts/wol/wake.sh aery
+#   ./scripts/wol/wake.sh sadida
 #   ./scripts/wol/wake.sh all
+#
+# Sadida (the Proxmox hypervisor + k3s master + GPU/Ollama host) was added
+# 2026-08 — WOL support is UNVERIFIED (no confirmed poweroff+wake round
+# trip yet, unlike every other node here). Waking it is safe to try (see
+# monitoring/README.md, "Why waking is safe by default") — worst case it
+# just doesn't come back and needs a physical power button press. Shutdown
+# for sadida stays hard-blocked in shutdown.sh regardless, independent of
+# whether wake works.
 
 set -euo pipefail
 
@@ -30,18 +39,37 @@ declare -A NODE_MACS=(
   # enp1s0f0 — the only wired interface that's actually up on Aery (wlp5s0
   # is present but down/unused). Confirmed via `ip link show` on Aery itself.
   [aery]="30:65:ec:1d:fe:f7"
+  # nic0 (Proxmox's physical NIC, bridged into vmbr0 — the bridge inherits
+  # this same MAC). wlp0s20f3 exists but is down/unused, same pattern as
+  # Aery. Confirmed via `ip a` on Sadida itself. WOL support/BIOS setting
+  # is NOT yet verified — this MAC being configured only means wake.sh CAN
+  # send the packet, not that Sadida is confirmed to receive it from a full
+  # poweroff (S5). Test with a real poweroff+wake round trip before relying
+  # on this.
+  [sadida]="08:8f:c3:59:e9:9d"
 )
 declare -A NODE_IPS=(
   [sram]="100.87.145.104"
   [xelor]="100.92.255.18"
   [sacro]="100.127.196.32"
-  [ocra]="192.168.68.100"
-  # MagicDNS hostname rather than a raw Tailscale IP: this repo doesn't have
-  # Aery's Tailscale IP recorded, and the monitoring stack already proves
-  # this hostname resolves fine from Ocra (same box that runs this script
-  # via the Control API). If you'd rather pin a raw IP for consistency with
-  # the other entries, get it from `tailscale status` and swap it in.
-  [aery]="aery.stegosaurus-panga.ts.net"
+  # Raw Tailscale IP, not the LAN IP. Ocra is the one node connected over
+  # WiFi rather than Ethernet (see scripts/wol/README.md, "How WOL Works"),
+  # and its LAN DHCP lease has been observed drifting (192.168.68.100 ->
+  # .103) — same class of problem the MagicDNS hostnames had elsewhere in
+  # this repo, just at the LAN-IP layer instead of DNS. This IP is only
+  # ever used here for the ping-liveness check, never for the WOL magic
+  # packet itself (Ocra has no WOL support — see the "all" loop below).
+  [ocra]="100.107.52.17"
+  # Raw Tailscale IP, same as the other nodes (from `tailscale status`).
+  # The MagicDNS hostname (aery.stegosaurus-panga.ts.net) used to work here
+  # but silently started resolving to an unrelated public anycast IP instead
+  # of Aery — a DNS hijack/fallback, not an NXDOMAIN, so nothing errored
+  # loudly until shutdown.sh tried to SSH into the wrong host. Pinned IP
+  # removes that dependency entirely.
+  [aery]="100.98.226.8"
+  # Raw Tailscale IP, same reasoning as every other node above — used only
+  # for the ping-liveness check here.
+  [sadida]="100.123.206.35"
 )
 declare -A NODE_TAGS=(
   [sram]="worker 24/7"
@@ -49,6 +77,7 @@ declare -A NODE_TAGS=(
   [xelor]="on-demand · staging"
   [sacro]="on-demand · observability"
   [aery]="24/7 · Nextcloud (idle-managed)"
+  [sadida]="24/7 · Proxmox + k3s master + GPU (WOL unverified)"
 )
 
 BROADCAST="192.168.68.255"
@@ -124,7 +153,7 @@ usage() {
   echo -e "  ${BOLD}Usage:${NC} $0 <node|all>"
   echo ""
   echo "  Available nodes:"
-  for n in sram ocra xelor sacro aery; do
+  for n in sram ocra xelor sacro aery sadida; do
     local mac="${NODE_MACS[$n]:-not configured}"
     printf "    ${BLUE}%-8s${NC}  %-18s  %-20s  %s\n" \
       "$n" "${NODE_IPS[$n]}" "$mac" "${NODE_TAGS[$n]}"
@@ -149,7 +178,7 @@ main() {
 
   if [[ "$target" == "all" ]]; then
     log "Waking all workers..."
-    for node in sram ocra xelor sacro aery; do
+    for node in sram ocra xelor sacro aery sadida; do
       [[ -n "${NODE_MACS[$node]}" ]] && wake_node "$node" &
     done
     wait
