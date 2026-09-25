@@ -3,7 +3,7 @@
 Prometheus + Grafana + a small Control API, running on **Ocra**. Gives you one
 page to see the fleet's health and energy cost, and to power nodes on and off.
 
-Implements **Phases 0, 1, 2 and 3** of `docs/monitoring-stack-plan.md`.
+Implements **Phases 0, 1, 2, 3 and 4** of `docs/monitoring-stack-plan.md`.
 
 ## What you get
 
@@ -494,7 +494,10 @@ monitoring/
 ├── shelly-gen4-exporter/          # Custom exporter for the Shelly plug (shellyctl has no Gen4 support)
 │   ├── shelly-gen4-exporter.js
 │   ├── package.json
-│   └── Dockerfile
+│   ├── Dockerfile
+│   ├── diag.sh                    # Terminal diagnostic: uptime, live errors, auto-recovery config, counter resets
+│   ├── correlate-resets.py        # Cross-checks each energy-counter reset against the UPS's on-battery flag
+│   └── udp-log-listener.py        # Captures the Shelly's own debug log stream (Sys.SetConfig debug.udp.addr)
 ├── grafana/
 │   ├── provisioning/              # datasources + dashboard provider
 │   └── dashboards/homelab-control.json
