@@ -20,7 +20,8 @@ Scripts for remote power management of all cluster nodes from Sadida.
 | sram | 192.168.68.108 | d8:9e:f3:89:8a:24 | `shutdown -h now` | Yes |
 | ocra | 100.107.52.17 (Tailscale — see note below) | *(no WOL — not a target)* | `shutdown -h now` | Yes |
 | xelor | 192.168.68.114 | 88:ae:1d:6c:e4:06 | `shutdown -h now` | No |
-| sacro | 192.168.68.115 | 68:f7:28:83:d6:77 | `systemctl suspend` | No |
+| sacro | 192.168.68.115 | 68:f7:28:83:d6:77 | `systemctl suspend` (hardware: BIOS cuts NIC power on full poweroff) | No |
+| aery | 100.98.226.8 (Tailscale) | 30:65:ec:1d:fe:f7 | `systemctl suspend` (choice, not a limitation — faster resume for a personal-services node; excluded from `all`) | Yes (idle-managed) |
 | sadida | 100.123.206.35 (Tailscale) | 08:8f:c3:59:e9:9d | `shutdown -h now` (blocked unless `CONTROL_API_ALLOW_SHUTDOWN_SADIDA=true`; WOL unverified) | Yes |
 | omarchy | 100.72.211.80 (Tailscale — LAN IP `192.168.68.111` is a plain DHCP lease, not reserved) | 04:42:1a:f0:8b:1c | `shutdown -h now` | No |
 
@@ -82,23 +83,31 @@ echo "seth ALL=(ALL) NOPASSWD: /sbin/shutdown" > /etc/sudoers.d/shutdown
 chmod 440 /etc/sudoers.d/shutdown
 ```
  
-### Sacro only — additional suspend permission
- 
-Sacro has an **InsydeH20 BIOS** that does not maintain power to the NIC after a full poweroff (S5) or hibernate (S4). WOL magic packets are only received when the machine is in **suspend (S3)**, which keeps a small current running to RAM and the network card.
- 
-Because of this, `shutdown.sh` sends `systemctl suspend` to Sacro instead of `shutdown -h now`. This command also requires passwordless sudo, which must be added explicitly:
- 
+### Sacro and Aery — additional suspend permission
+
+Two different nodes use `systemctl suspend` instead of `shutdown -h now`, for two unrelated reasons:
+
+- **Sacro** has an **InsydeH20 BIOS** that does not maintain power to the NIC after a full poweroff (S5) or hibernate (S4). WOL magic packets are only received when the machine is in **suspend (S3)**, which keeps a small current running to RAM and the network card. This is a permanent hardware limitation — there is no driver-level fix.
+- **Aery** has no such limitation — its `alx` driver's WOL support was fixed via the DKMS patch in `docs/aery-wol-alx-fix.md`, and both full-poweroff+WOL and suspend+WOL round-trips are confirmed working. Suspend was chosen deliberately (2026-11) over full poweroff because it resumes much faster (8s vs. 42s) — a better fit for a personal-services node (Nextcloud) under idle-management. See `monitoring/README.md`, "Before enabling Aery specifically", for the full history.
+
+Because of this, `shutdown.sh` sends `systemctl suspend` to both Sacro and Aery instead of `shutdown -h now`. This command also requires passwordless sudo on **each** of those two nodes, which must be added explicitly:
+
 ```bash
 echo "seth ALL=(ALL) NOPASSWD: /usr/bin/systemctl suspend" >> /etc/sudoers.d/shutdown
 chmod 440 /etc/sudoers.d/shutdown
 ```
- 
-The final `/etc/sudoers.d/shutdown` on Sacro should contain both lines:
+
+The final `/etc/sudoers.d/shutdown` on Sacro and on Aery should each contain both lines:
  
 ```
 seth ALL=(ALL) NOPASSWD: /sbin/shutdown
 seth ALL=(ALL) NOPASSWD: /usr/bin/systemctl suspend
 ```
+
+> **Aery specifically:** if it previously ran with the old (pre-alx-fix)
+> suspend exemption, this line may already be there — check with
+> `sudo cat /etc/sudoers.d/shutdown` on Aery before re-adding it, since the
+> `>>` above would otherwise duplicate the line (harmless, but untidy).
  
 Without the suspend permission, SSH will fail with:
 ```
@@ -109,6 +118,7 @@ sudo: a terminal is required to read the password
 > Suspend keeps ~1-2W of power consumption to maintain RAM and NIC state.
 > For nodes that support WOL from full poweroff, `shutdown -h now` is preferred
 > since it consumes 0W and is cleaner for a node that may stay off for long periods.
+> Aery is the deliberate exception to that default, traded for faster resume.
  
 ---
  
@@ -120,7 +130,8 @@ broadcast domain (same switch). This means:
 - All nodes must be connected via **Ethernet cable**, not WiFi
 - Sadida must be on the **same switch** as the target node
 - The NIC must remain powered after shutdown — this is guaranteed by the BIOS
-  on all nodes except Sacro, which requires suspend instead
+  on all nodes except Sacro (hardware limitation) and Aery (powered fine
+  either way, but suspend is used by choice — see "Sacro and Aery" above)
 
 This is exactly why **Ocra is not a WOL target**: it is the one node
 connected over WiFi, not Ethernet, so it is structurally excluded from all

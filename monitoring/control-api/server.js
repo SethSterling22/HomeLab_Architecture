@@ -50,7 +50,10 @@ const bool = (v) => /^(1|true|yes|on)$/i.test(String(v || ""));
  *   - sadida: the k3s control-plane and the Ollama GPU host.
  *   - ocra:   runs Prometheus, Grafana and THIS service. Powering it off from
  *             its own dashboard would kill the dashboard mid-request.
- *   - aery:   24/7 Nextcloud and storage; other nodes mount from it.
+ *   - aery:   24/7 Nextcloud and storage; other nodes mount from it. When
+ *             shutdown is allowed, scripts/wol/shutdown.sh actually sends
+ *             it to suspend (not a full poweroff) — a deliberate choice for
+ *             faster resume, see monitoring/README.md.
  *
  * Override per node with env vars if you really mean it, e.g.
  *   CONTROL_API_ALLOW_SHUTDOWN_AERY=true

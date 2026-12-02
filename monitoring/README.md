@@ -160,14 +160,15 @@ numbers instead of a fleet total).
 A CyberPower S175UC UPS wired into a subset of the fleet (Sadida/Sram/Sacro/
 Aery, physically near the UPS, not Ocra). Unlike the Shelly, this is a real
 battery backup, not just a meter — see `docs/nut-ups-monitoring.md` for the
-full write-up (why the USB cable lives on Aery, not Ocra, and what NUT's
+full write-up (why the USB cable lives on Sadida, not Ocra, and what NUT's
 client-server split means here).
 
 ```bash
-ansible-playbook ansible/playbooks/nut-ups.yml   # provisions Aery's side
+ansible-playbook ansible/playbooks/nut-ups.yml   # provisions Sadida's side
 ```
 
-Then set `NUT_UPS_HOST` in `.env` (Aery's Tailscale IP) before step 3 below.
+Then set `NUT_UPS_HOST` in `.env` (Sadida's Tailscale IP, `100.123.206.35`)
+before step 3 below.
 
 ### 3. Configure and launch
 
@@ -343,9 +344,16 @@ wol g` outright. This was a DRIVER bug, and it was fixable — see
 ([AndiWeiss/alx-wol](https://github.com/AndiWeiss/alx-wol)) that fixed it.
 Status: **fully fixed and confirmed.** Both a suspend+WOL round-trip (woke in
 8s) and a full-poweroff+WOL round-trip (woke in 42s) succeeded, rejoining k3s
-automatically each time. `scripts/wol/shutdown.sh` now uses the normal
-`shutdown -h now` path for Aery, same as every other non-exempted node — no
-suspend workaround needed anymore.
+automatically each time.
+
+**Update (2026-11): Aery deliberately uses `systemctl suspend`, not
+`shutdown -h now`.** Both paths work — this is a choice, not a workaround.
+Suspend's 8s resume is a much better fit for a personal-services node
+(Nextcloud) that may need to wake on a visitor's first request, versus full
+poweroff's 42s. `scripts/wol/shutdown.sh` routes Aery through the same
+`systemctl suspend` branch as Sacro now, for this unrelated reason — see
+`scripts/wol/README.md`, "Sacro and Aery — additional suspend permission",
+for the sudoers prerequisite this needs on Aery.
 
 **Sacro needs the same `systemctl suspend` exemption, but for a DIFFERENT,
 non-fixable reason:** confirmed via `ethtool` that its driver (`r8169` on a

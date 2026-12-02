@@ -171,14 +171,19 @@ shutdown_node() {
       # permanent for sacro.
       ssh -o ConnectTimeout=5 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
         "${user}@${ip}" "sudo systemctl suspend"
+    elif [[ "$node" == "aery" ]]; then
+      # DELIBERATE CHOICE (2026-11), not a hardware limitation like sacro's:
+      # aery (Acer Aspire E1-422, Qualcomm Atheros QCA8171) had its `alx`
+      # driver's missing WOL support fixed via the DKMS patch in
+      # docs/aery-wol-alx-fix.md, and BOTH a full-poweroff+WOL round-trip
+      # (42s) and a suspend+WOL round-trip (8s) are CONFIRMED working. Aery
+      # is a personal-services node (Nextcloud), so suspend was chosen over
+      # full poweroff for the faster resume — same mechanism as sacro, for
+      # an entirely different reason. See monitoring/README.md, "Before
+      # enabling Aery specifically", for the full history.
+      ssh -o ConnectTimeout=5 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
+        "${user}@${ip}" "sudo systemctl suspend"
     else
-      # aery (Acer Aspire E1-422, Qualcomm Atheros QCA8171) used to need
-      # this same suspend exemption too: its `alx` driver never implemented
-      # WOL upstream (`ethtool` refused `wol g` with "Operation not
-      # supported"). Fixed via the DKMS patch in docs/aery-wol-alx-fix.md —
-      # a full-poweroff WOL round-trip is now CONFIRMED working (woke in
-      # 42s, rejoined k3s automatically), so aery uses the normal path below
-      # like everything else.
       ssh -o ConnectTimeout=5 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
         "${user}@${ip}" "sudo shutdown -h now"
     fi
@@ -206,7 +211,7 @@ usage() {
   for n in ocra sram xelor sacro aery sadida omarchy; do
     local tag=""
     is_ondemand "$n" && tag=" ${YELLOW}(on-demand)${NC}"
-    [[ "$n" == "aery" ]] && tag=" ${YELLOW}(idle-managed; excluded from 'all')${NC}"
+    [[ "$n" == "aery" ]] && tag=" ${YELLOW}(idle-managed, suspends — excluded from 'all')${NC}"
     [[ "$n" == "sadida" ]] && tag=" ${RED}(master; blocked unless CONTROL_API_ALLOW_SHUTDOWN_SADIDA=true)${NC}"
     [[ "$n" == "omarchy" ]] && tag=" ${YELLOW}(personal workstation; excluded from 'all')${NC}"
     printf "    ${BLUE}%-8s${NC} →  %s%b\n" "$n" "${NODE_IPS[$n]}" "$tag"

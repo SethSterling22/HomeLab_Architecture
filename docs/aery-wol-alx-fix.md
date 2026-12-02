@@ -3,10 +3,15 @@
 > **✅ Status: fixed and confirmed working.** The `alx-wol` DKMS patch below
 > was installed successfully. Both a suspend+WOL round-trip (woke in 8s) and
 > a full-poweroff+WOL round-trip (woke in 42s) succeeded, rejoining k3s
-> automatically each time. `scripts/wol/shutdown.sh` uses the normal
-> `shutdown -h now` path for Aery now — no exemption needed. This runbook is
-> kept for reference (re-installs after a full OS reinstall, or if a future
-> kernel update breaks the DKMS build).
+> automatically each time.
+>
+> **Update (2026-11):** `scripts/wol/shutdown.sh` was switched BACK to the
+> `systemctl suspend` path for Aery — but as a deliberate choice this time,
+> not a workaround for the bug this runbook fixes. Both paths genuinely
+> work now; suspend's 8s resume just fits a personal-services node better
+> than full poweroff's 42s. See `monitoring/README.md`, "Before enabling
+> Aery specifically". This runbook is kept for reference (re-installs after
+> a full OS reinstall, or if a future kernel update breaks the DKMS build).
 >
 > One real gotcha hit during install, worth knowing in advance: the `apt
 > install linux-headers-$(uname -r)` step can trigger an automatic DKMS
@@ -161,16 +166,20 @@ Back to the same test that failed before — from anywhere on the tailnet:
 ./scripts/wol/wake.sh aery
 ```
 
-If this now succeeds, two things need to change back in the repo (ask me,
-since I made both changes when the driver-level fix wasn't available yet):
+If this now succeeds, you have a real choice (both work now):
 
-1. `scripts/wol/shutdown.sh` — Aery can move off the `systemctl suspend`
-   exemption and back onto the normal `shutdown -h now` path, now that a
-   full poweroff can actually wake back up. (Optional — suspend also works
-   and draws a little more standby power; full poweroff saves more. Your
-   call.)
-2. Only then set `CONTROL_API_ALLOW_SHUTDOWN_AERY=true` in `monitoring/.env`
-   and consider adding `aery` to `IDLE_SHUTDOWN_NODES`.
+1. `scripts/wol/shutdown.sh` — Aery CAN move onto the normal
+   `shutdown -h now` path, now that a full poweroff can actually wake back
+   up. **As of 2026-11 the repo instead deliberately keeps Aery on
+   `systemctl suspend`** (same branch as Sacro, for an unrelated reason) —
+   suspend draws a little more standby power but resumes in ~8s vs. ~42s
+   for a full poweroff, which matters more for a personal-services node.
+   Swap it back to `shutdown -h now` in `shutdown_node()` if you'd rather
+   optimize for standby watts than resume latency.
+2. Set `CONTROL_API_ALLOW_SHUTDOWN_AERY=true` in `monitoring/.env` and add
+   `aery` to `IDLE_SHUTDOWN_NODES` — only after the round-trip test above
+   has actually succeeded with whichever method (suspend or poweroff) is
+   currently wired up in `shutdown.sh`.
 
 ### If it still doesn't work
 

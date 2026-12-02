@@ -55,6 +55,14 @@ Subnet: 192.168.68.0/24
 Tailnet: stegosaurus-panga.ts.net (Tailscale MagicDNS)
 ```
 
+### LXC Containers (Proxmox)
+
+Sadida also runs Proxmox LXC guests — a third layer alongside k3s and
+standalone Docker, invisible to both `kubectl` and Portainer. Currently just
+**AdGuard Home** (CTID 110, `192.168.68.53:3000`, network-wide DNS
+filtering). See `docs/proxmox-lxc-containers.md` for the full rundown and
+`pct` management commands.
+
 ---
 
 ## Network Architecture
@@ -507,7 +515,8 @@ homelab/
 │   └── ai/
 │       └── pull-models.sh           ← Pull models into Ollama on Sadida
 └── docs/
-    └── proxmox-gpu-passthrough.md   ← GPU passthrough step-by-step guide
+    ├── proxmox-gpu-passthrough.md   ← GPU passthrough step-by-step guide
+    └── proxmox-lxc-containers.md    ← LXC guests on Sadida (AdGuard Home, etc.)
 ```
 
 ---
