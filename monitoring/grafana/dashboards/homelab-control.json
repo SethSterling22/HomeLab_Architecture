@@ -71,7 +71,7 @@
       "title": "Node status",
       "description": "Reachability of each node's exporter. On-demand nodes (Xelor, Sacro) read Offline while asleep — that is expected, not an error.",
       "datasource": { "type": "prometheus", "uid": "homelab-prometheus" },
-      "gridPos": { "h": 6, "w": 14, "x": 0, "y": 1 },
+      "gridPos": { "h": 10, "w": 14, "x": 0, "y": 1 },
       "targets": [
         {
           "refId": "A",
@@ -91,7 +91,8 @@
         "textMode": "value_and_name",
         "colorMode": "background",
         "graphMode": "none",
-        "justifyMode": "auto"
+        "justifyMode": "auto",
+        "text": { "titleSize": 20, "valueSize": 24 }
       },
       "fieldConfig": {
         "defaults": {
@@ -120,9 +121,9 @@
       "id": 3,
       "type": "volkovlabs-form-panel",
       "title": "Power control",
-      "description": "Wake or shut down a node. Shutdown drains the node from k3s first and asks for confirmation. Protected nodes (Sadida, Ocra, Aery) are rejected by the Control API even if selected here.",
+      "description": "Wake, suspend, or fully shut down a node. Shutdown/Suspend both drain the node from k3s first and ask for confirmation. Protected nodes (Sadida, Ocra, Aery) are rejected by the Control API by default even if selected here. Sacro rejects 'Shut down' specifically — its hardware never receives WOL after a real poweroff, so only Suspend works for it.",
       "datasource": { "type": "yesoreyeram-infinity-datasource", "uid": "homelab-control-api" },
-      "gridPos": { "h": 6, "w": 10, "x": 14, "y": 1 },
+      "gridPos": { "h": 10, "w": 10, "x": 14, "y": 1 },
       "options": {
         "initial": {
           "method": "-",
@@ -180,7 +181,8 @@
             "value": "wake",
             "options": [
               { "id": "wake", "label": "Wake", "value": "wake" },
-              { "id": "shutdown", "label": "Shut down", "value": "shutdown" }
+              { "id": "shutdown", "label": "Shut down", "value": "shutdown" },
+              { "id": "suspend", "label": "Suspend", "value": "suspend" }
             ],
             "section": ""
           },
@@ -192,10 +194,10 @@
             "value": "xelor",
             "options": [
               { "id": "xelor", "label": "Xelor (on-demand)", "value": "xelor" },
-              { "id": "sacro", "label": "Sacro (on-demand, shuts down as suspend)", "value": "sacro" },
+              { "id": "sacro", "label": "Sacro (on-demand — Suspend only, 'Shut down' rejected)", "value": "sacro" },
               { "id": "sram", "label": "Sram (24/7 worker)", "value": "sram" },
-              { "id": "aery", "label": "Aery (24/7 · Nextcloud, idle-managed — suspends)", "value": "aery" },
-              { "id": "sadida", "label": "Sadida (hypervisor + k3s master + GPU — shutdown blocked by default)", "value": "sadida" },
+              { "id": "aery", "label": "Aery (24/7 · Nextcloud, idle-managed — defaults to Suspend)", "value": "aery" },
+              { "id": "sadida", "label": "Sadida (hypervisor + k3s master + GPU — blocked by default, both actions)", "value": "sadida" },
               { "id": "omarchy", "label": "Omarchy (on-demand, personal workstation)", "value": "omarchy" }
             ],
             "section": ""
@@ -212,7 +214,7 @@
       "type": "row",
       "title": "Resources",
       "collapsed": false,
-      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 7 },
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 11 },
       "panels": []
     },
     {
@@ -220,7 +222,7 @@
       "type": "timeseries",
       "title": "CPU utilization",
       "datasource": { "type": "prometheus", "uid": "homelab-prometheus" },
-      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 12 },
       "targets": [
         {
           "refId": "A",
@@ -253,7 +255,7 @@
       "type": "timeseries",
       "title": "Memory utilization",
       "datasource": { "type": "prometheus", "uid": "homelab-prometheus" },
-      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 12 },
       "targets": [
         {
           "refId": "A",
@@ -287,7 +289,7 @@
       "title": "Temperature (hottest sensor per node)",
       "description": "Requires lm-sensors, installed by ansible/playbooks/monitoring.yml. Nodes with no exposed hwmon sensor will show no data.",
       "datasource": { "type": "prometheus", "uid": "homelab-prometheus" },
-      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 16 },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 20 },
       "targets": [
         {
           "refId": "A",
@@ -327,7 +329,7 @@
       "title": "Availability (up = 1)",
       "description": "Feeds the uptime statistics. The gaps on Xelor and Sacro are the point: time asleep is time not costing electricity.",
       "datasource": { "type": "prometheus", "uid": "homelab-prometheus" },
-      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 16 },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 20 },
       "targets": [
         {
           "refId": "A",
@@ -361,7 +363,7 @@
       "type": "row",
       "title": "Processes (per node)",
       "collapsed": false,
-      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 24 },
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 28 },
       "panels": []
     },
     {
@@ -370,7 +372,7 @@
       "title": "Top processes by CPU",
       "description": "Requires process-exporter (Phase 2). Grouped by process name across the selected node(s); CPU is a 5m average.",
       "datasource": { "type": "prometheus", "uid": "homelab-prometheus" },
-      "gridPos": { "h": 9, "w": 12, "x": 0, "y": 25 },
+      "gridPos": { "h": 9, "w": 12, "x": 0, "y": 29 },
       "targets": [
         {
           "refId": "A",
@@ -430,7 +432,7 @@
       "title": "Top processes by memory",
       "description": "Requires process-exporter (Phase 2). Resident memory, grouped by process name.",
       "datasource": { "type": "prometheus", "uid": "homelab-prometheus" },
-      "gridPos": { "h": 9, "w": 12, "x": 12, "y": 25 },
+      "gridPos": { "h": 9, "w": 12, "x": 12, "y": 29 },
       "targets": [
         {
           "refId": "A",
@@ -471,7 +473,7 @@
       "type": "row",
       "title": "Sadida GPU (RTX 3050 — real watts, not modelled)",
       "collapsed": false,
-      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 34 },
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 38 },
       "panels": []
     },
     {
@@ -480,7 +482,7 @@
       "title": "GPU power draw",
       "description": "Real measured watts from nvidia-smi (Phase 2). This is the one non-modelled number feeding node:power_watts:total for Sadida.",
       "datasource": { "type": "prometheus", "uid": "homelab-prometheus" },
-      "gridPos": { "h": 6, "w": 6, "x": 0, "y": 35 },
+      "gridPos": { "h": 6, "w": 6, "x": 0, "y": 39 },
       "targets": [
         {
           "refId": "A",
@@ -505,7 +507,7 @@
       "type": "stat",
       "title": "GPU utilization",
       "datasource": { "type": "prometheus", "uid": "homelab-prometheus" },
-      "gridPos": { "h": 6, "w": 6, "x": 6, "y": 35 },
+      "gridPos": { "h": 6, "w": 6, "x": 6, "y": 39 },
       "targets": [
         {
           "refId": "A",
@@ -530,7 +532,7 @@
       "type": "stat",
       "title": "GPU temperature",
       "datasource": { "type": "prometheus", "uid": "homelab-prometheus" },
-      "gridPos": { "h": 6, "w": 6, "x": 12, "y": 35 },
+      "gridPos": { "h": 6, "w": 6, "x": 12, "y": 39 },
       "targets": [
         {
           "refId": "A",
@@ -566,7 +568,7 @@
       "type": "stat",
       "title": "GPU memory used",
       "datasource": { "type": "prometheus", "uid": "homelab-prometheus" },
-      "gridPos": { "h": 6, "w": 6, "x": 18, "y": 35 },
+      "gridPos": { "h": 6, "w": 6, "x": 18, "y": 39 },
       "targets": [
         {
           "refId": "A",
@@ -591,7 +593,7 @@
       "type": "timeseries",
       "title": "GPU power draw over time",
       "datasource": { "type": "prometheus", "uid": "homelab-prometheus" },
-      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 41 },
+      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 45 },
       "targets": [
         {
           "refId": "A",
@@ -622,7 +624,7 @@
       "type": "row",
       "title": "Energy & cost (estimated — see panel descriptions)",
       "collapsed": false,
-      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 49 },
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 53 },
       "panels": []
     },
     {
@@ -631,7 +633,7 @@
       "title": "Fleet draw right now",
       "description": "MODELLED, not measured: P_idle + (P_max - P_idle) x CPU utilization, plus real GPU watts on Sadida once the nvidia exporter is deployed. Expect +/-20-40% until calibrated.",
       "datasource": { "type": "prometheus", "uid": "homelab-prometheus" },
-      "gridPos": { "h": 6, "w": 6, "x": 0, "y": 50 },
+      "gridPos": { "h": 6, "w": 6, "x": 0, "y": 54 },
       "targets": [
         {
           "refId": "A",
@@ -668,7 +670,7 @@
       "title": "Energy in selected range",
       "description": "Average modelled power across the dashboard time range, integrated over that range.",
       "datasource": { "type": "prometheus", "uid": "homelab-prometheus" },
-      "gridPos": { "h": 6, "w": 6, "x": 6, "y": 50 },
+      "gridPos": { "h": 6, "w": 6, "x": 6, "y": 54 },
       "targets": [
         {
           "refId": "A",
@@ -701,7 +703,7 @@
       "title": "Cost in selected range",
       "description": "Energy in range x the rate in the 'Electricity rate' field at the top of the dashboard.",
       "datasource": { "type": "prometheus", "uid": "homelab-prometheus" },
-      "gridPos": { "h": 6, "w": 6, "x": 12, "y": 50 },
+      "gridPos": { "h": 6, "w": 6, "x": 12, "y": 54 },
       "targets": [
         {
           "refId": "A",
@@ -734,7 +736,7 @@
       "title": "Projected monthly cost",
       "description": "Extrapolates the last 24 hours to a 730-hour month. This is a projection from recent behaviour, not a measured bill.",
       "datasource": { "type": "prometheus", "uid": "homelab-prometheus" },
-      "gridPos": { "h": 6, "w": 6, "x": 18, "y": 50 },
+      "gridPos": { "h": 6, "w": 6, "x": 18, "y": 54 },
       "targets": [
         {
           "refId": "A",
@@ -770,7 +772,7 @@
       "type": "timeseries",
       "title": "Estimated power per node",
       "datasource": { "type": "prometheus", "uid": "homelab-prometheus" },
-      "gridPos": { "h": 9, "w": 12, "x": 0, "y": 56 },
+      "gridPos": { "h": 9, "w": 12, "x": 0, "y": 60 },
       "targets": [
         {
           "refId": "A",
@@ -803,7 +805,7 @@
       "title": "Cost breakdown by node (selected range)",
       "description": "Per-node energy and cost over the dashboard time range. Use this for the running-cost quotation; remember the figures are modelled.",
       "datasource": { "type": "prometheus", "uid": "homelab-prometheus" },
-      "gridPos": { "h": 9, "w": 12, "x": 12, "y": 56 },
+      "gridPos": { "h": 9, "w": 12, "x": 12, "y": 60 },
       "targets": [
         {
           "refId": "watts",
@@ -889,7 +891,7 @@
       "type": "row",
       "title": "Grid power (Shelly — real measurement, Phase 3)",
       "collapsed": false,
-      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 65 },
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 69 },
       "panels": []
     },
     {
@@ -898,7 +900,7 @@
       "title": "Grid power now",
       "description": "Real measured watts from the Shelly plug feeding the shared power strip/UPS — the whole fleet at once, not modelled.",
       "datasource": { "type": "prometheus", "uid": "homelab-prometheus" },
-      "gridPos": { "h": 6, "w": 5, "x": 0, "y": 66 },
+      "gridPos": { "h": 6, "w": 5, "x": 0, "y": 70 },
       "targets": [
         {
           "refId": "A",
@@ -924,7 +926,7 @@
       "title": "Grid status",
       "description": "ONLINE while the Shelly plug responds. Reads POWER OUT the moment it stops responding — this is a real outage signal, not a guess, because Ocra runs on a separate circuit/UPS and keeps scraping throughout.",
       "datasource": { "type": "prometheus", "uid": "homelab-prometheus" },
-      "gridPos": { "h": 6, "w": 5, "x": 5, "y": 66 },
+      "gridPos": { "h": 6, "w": 5, "x": 5, "y": 70 },
       "targets": [
         {
           "refId": "A",
@@ -965,7 +967,7 @@
       "title": "Measured vs modelled",
       "description": "Real watts minus the software model's estimate. Positive = model is underestimating the fleet's true draw; negative = overestimating. This is a live, continuous replacement for the one-off per-node stress-ng calibration in docs/power-calibration.md.",
       "datasource": { "type": "prometheus", "uid": "homelab-prometheus" },
-      "gridPos": { "h": 6, "w": 5, "x": 10, "y": 66 },
+      "gridPos": { "h": 6, "w": 5, "x": 10, "y": 70 },
       "targets": [
         {
           "refId": "A",
@@ -998,7 +1000,7 @@
       "title": "Measured cost in range (real)",
       "description": "avg_over_time on the real measured watts (lab:power_watts:measured), same method as the modelled cost panels — not modelled data, but also not the Shelly's raw cumulative energy counter. Switched away from increase() on that counter after finding it prone to sub-1Wh non-monotonic dips (likely a beta-firmware quirk around output relay cycling) that Prometheus's counter-reset compensation amplified into wildly inflated cost numbers. See monitoring/shelly-gen4-exporter/correlate-resets.py for the investigation.",
       "datasource": { "type": "prometheus", "uid": "homelab-prometheus" },
-      "gridPos": { "h": 6, "w": 5, "x": 15, "y": 66 },
+      "gridPos": { "h": 6, "w": 5, "x": 15, "y": 70 },
       "targets": [
         {
           "refId": "A",
@@ -1031,7 +1033,7 @@
       "title": "Projected monthly cost (real)",
       "description": "Extrapolates the last 24h average of REAL measured watts (lab:power_watts:measured) to a 730-hour month — same 730h convention and avg_over_time method as the modelled 'Projected monthly cost' panel, just built on the Shelly's real measurement instead of power-model.yml's estimates. A projection from recent behaviour, not a measured bill. Deliberately NOT based on the Shelly's cumulative energy counter (see monitoring/shelly-gen4-exporter/correlate-resets.py): that counter has sub-1Wh non-monotonic dips roughly every 4h (likely beta-firmware relay-cycling behavior) that Prometheus's counter-reset compensation was amplifying into a hugely inflated number.",
       "datasource": { "type": "prometheus", "uid": "homelab-prometheus" },
-      "gridPos": { "h": 6, "w": 4, "x": 20, "y": 66 },
+      "gridPos": { "h": 6, "w": 4, "x": 20, "y": 70 },
       "targets": [
         {
           "refId": "A",
@@ -1064,7 +1066,7 @@
       "title": "Measured vs modelled fleet power",
       "description": "Real (Shelly) vs software-estimated (power-model.yml) total fleet watts, overlaid.",
       "datasource": { "type": "prometheus", "uid": "homelab-prometheus" },
-      "gridPos": { "h": 9, "w": 12, "x": 0, "y": 72 },
+      "gridPos": { "h": 9, "w": 12, "x": 0, "y": 76 },
       "targets": [
         {
           "refId": "A",
@@ -1111,7 +1113,7 @@
       "title": "Grid outage history",
       "description": "Green = grid power confirmed present. Gaps (\"No data\") = the Shelly stopped responding, i.e. an outage. Staleness means a real outage takes up to ~5 minutes to show as a gap after it starts.",
       "datasource": { "type": "prometheus", "uid": "homelab-prometheus" },
-      "gridPos": { "h": 9, "w": 12, "x": 12, "y": 72 },
+      "gridPos": { "h": 9, "w": 12, "x": 12, "y": 76 },
       "targets": [
         {
           "refId": "A",
@@ -1139,7 +1141,7 @@
       "type": "row",
       "title": "Idle auto-shutdown",
       "collapsed": false,
-      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 81 },
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 85 },
       "panels": []
     },
     {
@@ -1148,7 +1150,7 @@
       "title": "Mode",
       "description": "DRY RUN means nothing is ever actually shut down — the daemon only logs what it would do. Set IDLE_SHUTDOWN_DRY_RUN=false in .env to go live.",
       "datasource": { "type": "prometheus", "uid": "homelab-prometheus" },
-      "gridPos": { "h": 6, "w": 6, "x": 0, "y": 82 },
+      "gridPos": { "h": 6, "w": 6, "x": 0, "y": 86 },
       "targets": [
         {
           "refId": "A",
@@ -1185,7 +1187,7 @@
       "title": "Managed nodes — idle status",
       "description": "Live view of the idle-shutdown daemon's own evaluation, per managed node. \"Idle now\" = 1 means the node has been below its traffic threshold for its ENTIRE timeout window and would be shut down if not in dry-run.",
       "datasource": { "type": "prometheus", "uid": "homelab-prometheus" },
-      "gridPos": { "h": 8, "w": 18, "x": 6, "y": 82 },
+      "gridPos": { "h": 8, "w": 18, "x": 6, "y": 86 },
       "targets": [
         {
           "refId": "traffic",
@@ -1297,7 +1299,7 @@
       "type": "row",
       "title": "Wake-on-demand",
       "collapsed": false,
-      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 90 },
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 94 },
       "panels": []
     },
     {
@@ -1306,7 +1308,7 @@
       "title": "Aery reachable now (wake-proxy)",
       "description": "wake-proxy's own last TCP reachability check of Aery's Nextcloud, independent of node_exporter. This is what actually decides whether a request gets proxied through or gets the holding page + a wake call.",
       "datasource": { "type": "prometheus", "uid": "homelab-prometheus" },
-      "gridPos": { "h": 6, "w": 6, "x": 0, "y": 91 },
+      "gridPos": { "h": 6, "w": 6, "x": 0, "y": 95 },
       "targets": [
         {
           "refId": "A",
@@ -1343,7 +1345,7 @@
       "title": "Wake-proxy requests (since start)",
       "description": "Total requests wake-proxy has handled for Aery. Resets when the container restarts.",
       "datasource": { "type": "prometheus", "uid": "homelab-prometheus" },
-      "gridPos": { "h": 6, "w": 6, "x": 6, "y": 91 },
+      "gridPos": { "h": 6, "w": 6, "x": 6, "y": 95 },
       "targets": [
         {
           "refId": "A",
@@ -1369,7 +1371,7 @@
       "title": "Wake-proxy: wake calls issued",
       "description": "How many times wake-proxy actually fired a wake request at the Control API (rate-limited — one per cooldown window, not one per request).",
       "datasource": { "type": "prometheus", "uid": "homelab-prometheus" },
-      "gridPos": { "h": 6, "w": 6, "x": 12, "y": 91 },
+      "gridPos": { "h": 6, "w": 6, "x": 12, "y": 95 },
       "targets": [
         {
           "refId": "A",
@@ -1395,7 +1397,7 @@
       "title": "k3s: unschedulable pending pods",
       "description": "Pods the scheduler cannot currently place anywhere (PodScheduled=False, reason=Unschedulable). This is k3s-autowake's demand signal for waking Sram/Xelor/Sacro.",
       "datasource": { "type": "prometheus", "uid": "homelab-prometheus" },
-      "gridPos": { "h": 6, "w": 6, "x": 18, "y": 91 },
+      "gridPos": { "h": 6, "w": 6, "x": 18, "y": 95 },
       "targets": [
         {
           "refId": "A",
@@ -1431,7 +1433,7 @@
       "title": "k3s-autowake — managed node status",
       "description": "Live view of which on-demand k3s workers are currently asleep from k3s-autowake's own perspective (Kubernetes Ready condition), and how many wake calls each has received.",
       "datasource": { "type": "prometheus", "uid": "homelab-prometheus" },
-      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 97 },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 101 },
       "targets": [
         {
           "refId": "asleep",
@@ -1504,7 +1506,7 @@
       "title": "Wake calls over time (all wake-on-demand sources)",
       "description": "Every automatic wake issued by wake-proxy (Aery) or k3s-autowake (Sram/Xelor/Sacro), separate from manual wakes via the Power control panel above.",
       "datasource": { "type": "prometheus", "uid": "homelab-prometheus" },
-      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 97 },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 101 },
       "targets": [
         {
           "refId": "A",
@@ -1542,7 +1544,7 @@
       "type": "row",
       "title": "UPS (CyberPower S175UC — real battery backup, Phase 4)",
       "collapsed": false,
-      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 105 },
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 109 },
       "panels": []
     },
     {
@@ -1551,7 +1553,7 @@
       "title": "UPS status",
       "description": "ONLINE while mains power is present at the UPS. Reads ON BATTERY the moment mains is lost — a real outage signal for whichever nodes are wired into this UPS (Sadida/Sram/Sacro/Aery, not the whole fleet — see docs/nut-ups-monitoring.md). Different signal from 'Grid status' above, which comes from the Shelly plug on a different subset of outlets.",
       "datasource": { "type": "prometheus", "uid": "homelab-prometheus" },
-      "gridPos": { "h": 6, "w": 6, "x": 0, "y": 106 },
+      "gridPos": { "h": 6, "w": 6, "x": 0, "y": 110 },
       "targets": [
         {
           "refId": "A",
@@ -1584,7 +1586,7 @@
       "title": "Battery charge",
       "description": "battery.charge as reported by the UPS itself over USB/NUT.",
       "datasource": { "type": "prometheus", "uid": "homelab-prometheus" },
-      "gridPos": { "h": 6, "w": 6, "x": 6, "y": 106 },
+      "gridPos": { "h": 6, "w": 6, "x": 6, "y": 110 },
       "targets": [
         {
           "refId": "A",
@@ -1619,7 +1621,7 @@
       "title": "UPS load",
       "description": "ups.load — percentage of the UPS's rated capacity (660W / 1175VA) currently being drawn by whatever is plugged into it. Not the same as any single node's own draw.",
       "datasource": { "type": "prometheus", "uid": "homelab-prometheus" },
-      "gridPos": { "h": 6, "w": 6, "x": 12, "y": 106 },
+      "gridPos": { "h": 6, "w": 6, "x": 12, "y": 110 },
       "targets": [
         {
           "refId": "A",
@@ -1645,7 +1647,7 @@
       "title": "Battery runtime remaining",
       "description": "battery.runtime, if the S175UC reports it (many consumer AVR units only give a coarse estimate, or none at all — this panel reading 'No data' is expected in that case, not a bug).",
       "datasource": { "type": "prometheus", "uid": "homelab-prometheus" },
-      "gridPos": { "h": 6, "w": 6, "x": 18, "y": 106 },
+      "gridPos": { "h": 6, "w": 6, "x": 18, "y": 110 },
       "targets": [
         {
           "refId": "A",
@@ -1670,7 +1672,7 @@
       "type": "timeseries",
       "title": "Battery charge & load over time",
       "datasource": { "type": "prometheus", "uid": "homelab-prometheus" },
-      "gridPos": { "h": 9, "w": 12, "x": 0, "y": 112 },
+      "gridPos": { "h": 9, "w": 12, "x": 0, "y": 116 },
       "targets": [
         {
           "refId": "A",
@@ -1696,7 +1698,7 @@
       "title": "UPS status history (mains vs battery)",
       "description": "Green = mains power confirmed present at this UPS. Gaps ('No data') mean nut_exporter could not reach Sadida's upsd — check Sadida is up and the USB cable is seated. Red = confirmed running on battery, a real localized outage for whatever is wired into this UPS.",
       "datasource": { "type": "prometheus", "uid": "homelab-prometheus" },
-      "gridPos": { "h": 9, "w": 12, "x": 12, "y": 112 },
+      "gridPos": { "h": 9, "w": 12, "x": 12, "y": 116 },
       "targets": [
         {
           "refId": "A",

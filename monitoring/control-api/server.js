@@ -22,8 +22,16 @@
  *   GET  /metrics                - Prometheus metrics for this service
  *   GET  /nodes                  - allowlist and per-node permissions
  *   POST /control/wake/:node     - send a magic packet
- *   POST /control/shutdown/:node - drain from k3s and power off
+ *   POST /control/shutdown/:node - drain from k3s and power off (full poweroff)
+ *   POST /control/suspend/:node  - drain from k3s and systemctl suspend
  *   GET  /control/status         - output of scripts/wol/status.sh
+ *
+ * shutdown and suspend share ONE permission gate per node (`shutdown` in
+ * NODES below) — suspend is never more destructive than a full poweroff,
+ * so there is no reason to gate it separately. The one exception is sacro,
+ * which physically cannot receive WOL after a real poweroff (see
+ * scripts/wol/README.md) — a "shutdown" request for it is refused with a
+ * clear error rather than silently stranding it; "suspend" is unaffected.
  */
 
 "use strict";
@@ -212,37 +220,52 @@ async function handleWake(res, node) {
   });
 }
 
-async function handleShutdown(res, node, skipDrain) {
+// mode: "shutdown" (full poweroff, the default) or "suspend". Both share the
+// same `cfg.shutdown` permission gate — see the header comment for why.
+async function handleShutdown(res, node, skipDrain, mode = "shutdown") {
   const cfg = NODES[node];
   if (!cfg) return send(res, 404, { ok: false, error: `Unknown node '${node}'` });
+  if (mode !== "shutdown" && mode !== "suspend") {
+    return send(res, 400, { ok: false, error: `Invalid mode '${mode}' (expected 'shutdown' or 'suspend')` });
+  }
   if (!cfg.shutdown) {
     return send(res, 403, {
       ok: false,
-      error: `Shutdown is blocked for '${node}': ${cfg.note}. ` +
+      error: `${mode === "suspend" ? "Suspend" : "Shutdown"} is blocked for '${node}': ${cfg.note}. ` +
         `Set CONTROL_API_ALLOW_SHUTDOWN_${node.toUpperCase()}=true to override.`,
+    });
+  }
+  // sacro: confirmed hardware limitation (BIOS never routes standby power to
+  // the NIC after a real poweroff — see scripts/wol/README.md). Fail fast
+  // here with a clear message instead of letting shutdown.sh's own refusal
+  // surface as an opaque 202-then-error after the fact.
+  if (node === "sacro" && mode === "shutdown") {
+    return send(res, 400, {
+      ok: false,
+      error: "sacro cannot be fully powered off — WOL never arrives after a real poweroff on this hardware. Use 'suspend' instead.",
     });
   }
 
   // --yes is mandatory here: the script prompts on a TTY and this caller has no TTY.
-  const args = [node, "--yes"];
+  const args = [node, "--yes", `--mode=${mode}`];
   if (skipDrain) args.push("--skip-drain");
 
   runScript("shutdown.sh", args).then((result) => {
     metrics.shutdown_total[node] = (metrics.shutdown_total[node] || 0) + 1;
     if (!result.ok) {
       metrics.errors_total += 1;
-      console.error(`shutdown ${node} finished with an error:\n${result.stderr}`);
+      console.error(`${mode} ${node} finished with an error:\n${result.stderr}`);
     } else {
-      console.log(`shutdown ${node} finished:\n${result.stdout}`);
+      console.log(`${mode} ${node} finished:\n${result.stdout}`);
     }
   });
 
   return send(res, 202, {
     ok: true,
-    action: "shutdown",
+    action: mode,
     node,
     drained: !skipDrain,
-    message: `Shutdown of ${node} dispatched (drain-then-poweroff can take a couple minutes) — watch the Node status panel or GET /control/status.`,
+    message: `${mode === "suspend" ? "Suspend" : "Shutdown"} of ${node} dispatched (drain-then-${mode === "suspend" ? "suspend" : "poweroff"} can take a couple minutes) — watch the Node status panel or GET /control/status.`,
   });
 }
 
@@ -329,8 +352,9 @@ const server = http.createServer(async (req, res) => {
     const { action, node, skip_drain } = body || {};
     if (!node) return send(res, 400, { ok: false, error: "Missing 'node' in request body" });
     if (action === "wake") return handleWake(res, node);
-    if (action === "shutdown") return handleShutdown(res, node, Boolean(skip_drain));
-    return send(res, 400, { ok: false, error: `Unknown or missing 'action' (expected 'wake' or 'shutdown')` });
+    if (action === "shutdown") return handleShutdown(res, node, Boolean(skip_drain), "shutdown");
+    if (action === "suspend") return handleShutdown(res, node, Boolean(skip_drain), "suspend");
+    return send(res, 400, { ok: false, error: `Unknown or missing 'action' (expected 'wake', 'shutdown' or 'suspend')` });
   }
 
   if (req.method === "POST" && segments[0] === "control") {
@@ -339,7 +363,10 @@ const server = http.createServer(async (req, res) => {
 
     if (action === "wake") return handleWake(res, node);
     if (action === "shutdown") {
-      return handleShutdown(res, node, url.searchParams.get("skip_drain") === "true");
+      return handleShutdown(res, node, url.searchParams.get("skip_drain") === "true", "shutdown");
+    }
+    if (action === "suspend") {
+      return handleShutdown(res, node, url.searchParams.get("skip_drain") === "true", "suspend");
     }
     return send(res, 404, { ok: false, error: `Unknown action '${action}'` });
   }

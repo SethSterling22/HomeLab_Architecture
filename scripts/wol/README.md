@@ -52,14 +52,25 @@ Scripts for remote power management of all cluster nodes from Sadida.
 ./wake.sh sacro
 ./wake.sh all
  
-# Shut down a node (drains k3s pods first)
+# Shut down a node (drains k3s pods first) — uses each node's own default
+# (full poweroff, except sacro/aery which default to suspend)
 ./shutdown.sh xelor
 ./shutdown.sh sacro
 ./shutdown.sh all
  
 # Shut down immediately without draining pods
 ./shutdown.sh all --skip-drain
+
+# Force an explicit mode instead of the per-node default (2026-11+)
+./shutdown.sh aery --mode=shutdown   # full poweroff instead of Aery's default suspend
+./shutdown.sh sram --mode=suspend    # suspend instead of Sram's default full poweroff
+./shutdown.sh sacro --mode=shutdown  # REFUSED — sacro can never receive WOL after a real poweroff
 ```
+
+The same choice is exposed as a third "Suspend" option (alongside "Wake" and
+"Shut down") in Grafana's Power control panel, backed by
+`monitoring/control-api/`'s `/control` endpoint — see its header comment in
+`server.js` for the exact routes.
  
 ---
  

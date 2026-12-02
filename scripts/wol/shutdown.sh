@@ -92,6 +92,9 @@ SKIP_DRAIN=false
 # invoked by a non-interactive caller such as monitoring/control-api,
 # which has no TTY to answer the prompt.
 ASSUME_YES=false
+# MODE: "" (use each node's own default — see shutdown_node()), "shutdown"
+# (full poweroff), or "suspend". Set via --mode=shutdown|suspend.
+MODE=""
 
 # ── Functions ─────────────────────────────────────────────────────
 check_deps() {
@@ -144,10 +147,39 @@ drain_node() {
 
 shutdown_node() {
   local node="$1"
+  # Explicit mode ("shutdown" = full poweroff, "suspend"), or empty to fall
+  # back to this node's own default below — see --mode in usage().
+  local requested_mode="${2:-}"
   local ip="${NODE_IPS[$node]:-}"
   local user="${NODE_USERS[$node]:-seth}"
 
   [[ -z "$ip" ]] && err "Unknown node: '$node'. Available: ${!NODE_IPS[*]}"
+
+  # Lenovo G50-45, Realtek r8169: a HARDWARE limitation, not fixable.
+  # `ethtool` works fine here (Supports Wake-on: pumbg, Wake-on: g already
+  # active) — the board simply doesn't route standby power to the NIC when
+  # fully powered off (S5), so no magic packet can ever be received in that
+  # state on this hardware. Refuse an explicit full-poweroff request
+  # outright rather than silently stranding the node — this is a fact about
+  # the board, not a configurable preference. See scripts/wol/README.md.
+  if [[ "$node" == "sacro" && "$requested_mode" == "shutdown" ]]; then
+    err "sacro cannot be fully powered off — WOL never arrives after a real poweroff on this hardware (confirmed BIOS/board limitation). Use suspend instead (the default for this node if you omit --mode)."
+  fi
+
+  # Resolve the effective mode: an explicit --mode wins; otherwise fall back
+  # to each node's own default. sacro: hardware-forced (see above). aery:
+  # a DELIBERATE CHOICE (2026-11), not a limitation — both a full-poweroff
+  # +WOL round-trip (42s) and a suspend+WOL round-trip (8s) are CONFIRMED
+  # working (docs/aery-wol-alx-fix.md), and suspend's faster resume suits a
+  # personal-services node (Nextcloud) better. Every other node defaults to
+  # a full poweroff (0W standby) unless --mode=suspend is passed explicitly.
+  local mode="$requested_mode"
+  if [[ -z "$mode" ]]; then
+    case "$node" in
+      sacro|aery) mode="suspend" ;;
+      *)          mode="shutdown" ;;
+    esac
+  fi
 
   if ! node_is_up "$ip"; then
     warn "${node} (${ip}) is not responding to ping — it may already be off"
@@ -161,38 +193,25 @@ shutdown_node() {
     warn "Skipping drain on ${node} (--skip-drain active)"
   fi
 
-  log "Powering off ${BLUE}${node}${NC} (${ip})..."
-    if [[ "$node" == "sacro" ]]; then
-      # Lenovo G50-45, Realtek r8169: a HARDWARE limitation, not fixable.
-      # `ethtool` works fine here (Supports Wake-on: pumbg, Wake-on: g
-      # already active) — the board simply doesn't route standby power to
-      # the NIC when fully powered off (S5), so no magic packet can ever be
-      # received in that state on this hardware. This exemption is
-      # permanent for sacro.
-      ssh -o ConnectTimeout=5 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
-        "${user}@${ip}" "sudo systemctl suspend"
-    elif [[ "$node" == "aery" ]]; then
-      # DELIBERATE CHOICE (2026-11), not a hardware limitation like sacro's:
-      # aery (Acer Aspire E1-422, Qualcomm Atheros QCA8171) had its `alx`
-      # driver's missing WOL support fixed via the DKMS patch in
-      # docs/aery-wol-alx-fix.md, and BOTH a full-poweroff+WOL round-trip
-      # (42s) and a suspend+WOL round-trip (8s) are CONFIRMED working. Aery
-      # is a personal-services node (Nextcloud), so suspend was chosen over
-      # full poweroff for the faster resume — same mechanism as sacro, for
-      # an entirely different reason. See monitoring/README.md, "Before
-      # enabling Aery specifically", for the full history.
-      ssh -o ConnectTimeout=5 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
-        "${user}@${ip}" "sudo systemctl suspend"
-    else
-      ssh -o ConnectTimeout=5 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
-        "${user}@${ip}" "sudo shutdown -h now"
-    fi
+  if [[ "$mode" == "suspend" ]]; then
+    log "Suspending ${BLUE}${node}${NC} (${ip})..."
+    ssh -o ConnectTimeout=5 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
+      "${user}@${ip}" "sudo systemctl suspend"
+  else
+    log "Powering off ${BLUE}${node}${NC} (${ip})..."
+    ssh -o ConnectTimeout=5 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
+      "${user}@${ip}" "sudo shutdown -h now"
+  fi
 
   # Wait for it to stop responding
   local elapsed=0
   while [[ $elapsed -lt 30 ]]; do
     if ! ping -c1 -W1 "$ip" &>/dev/null 2>&1; then
-      ok "${node} powered off"
+      if [[ "$mode" == "suspend" ]]; then
+        ok "${node} suspended"
+      else
+        ok "${node} powered off"
+      fi
       # Mark as unschedulable in k3s
       kubectl cordon "$node" &>/dev/null 2>&1 || true
       return 0
@@ -200,7 +219,7 @@ shutdown_node() {
     sleep 2
     elapsed=$((elapsed + 2))
   done
-  warn "${node} took longer than expected to power off"
+  warn "${node} took longer than expected to go down"
 }
 
 usage() {
@@ -218,11 +237,16 @@ usage() {
   done
   echo ""
   echo "  Options:"
-  echo "    --skip-drain    Power off without draining pods (emergency shutdown)"
-  echo "    --yes, -y       Do not prompt for confirmation (non-interactive callers)"
+  echo "    --skip-drain       Power off without draining pods (emergency shutdown)"
+  echo "    --yes, -y          Do not prompt for confirmation (non-interactive callers)"
+  echo "    --mode=shutdown    Force a full poweroff (default for most nodes)"
+  echo "    --mode=suspend     Force systemctl suspend instead (default for sacro/aery)"
+  echo "                       Not accepted for sacro: --mode=shutdown is REFUSED there"
+  echo "                       (hardware can never receive WOL after a real poweroff)."
   echo ""
   echo "  Examples:"
   echo "    $0 xelor                 # Drain and power off Xelor"
+  echo "    $0 aery --mode=shutdown  # Full poweroff instead of Aery's default suspend"
   echo "    $0 all                   # Drain and power off all workers"
   echo "    $0 all --skip-drain      # Power everything off without moving pods"
   echo ""
@@ -263,6 +287,10 @@ main() {
     case "$1" in
       --skip-drain) SKIP_DRAIN=true; shift ;;
       --yes|-y)     ASSUME_YES=true; shift ;;
+      --mode=*)
+        MODE="${1#--mode=}"
+        [[ "$MODE" == "shutdown" || "$MODE" == "suspend" ]] || err "Invalid --mode: '${MODE}' (expected 'shutdown' or 'suspend')"
+        shift ;;
       *) err "Unknown argument: $1" ;;
     esac
   done
@@ -293,13 +321,13 @@ main() {
       wait
     fi
     for node in sram xelor sacro; do # Skip Ocra since it does not support Wake-on-LAN
-      shutdown_node "$node"
+      shutdown_node "$node" "$MODE"
     done
     ok "All workers powered off"
   else
     [[ -z "${NODE_IPS[$target]:-}" ]] && { usage; err "Unknown node: '$target'"; }
     confirm "$target"
-    shutdown_node "$target"
+    shutdown_node "$target" "$MODE"
   fi
 }
 
