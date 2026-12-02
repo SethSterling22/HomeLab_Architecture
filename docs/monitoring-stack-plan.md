@@ -46,9 +46,9 @@ even when Sadida-hosted workloads or the on-demand nodes are down. The k3s
             │                                 │ scrapes               │ scrapes
    ┌────────┴──────────────────────┐   ┌──────┴────────────┐   ┌──────┴────────────────────┐
    │ node_exporter +                │   │ shelly-exporter    │   │ nut-exporter               │
-   │ process-exporter on every node │   │ (on Ocra) ← Shelly  │   │ (on Ocra) ← upsd (on Aery)  │
+   │ process-exporter on every node │   │ (on Ocra) ← Shelly  │   │ (on Ocra) ← upsd (on Sadida)│
    │ nvidia GPU exporter on Sadida  │   │ plug, real fleet    │   │ ← CyberPower S175UC UPS,    │
-   │ (real GPU watts)               │   │ wattage (Phase 3)   │   │ USB→Aery, TCP 3493 (Phase 4)│
+   │ (real GPU watts)               │   │ wattage (Phase 3)   │   │ USB→Sadida, TCP 3493 (Phase 4)│
    └─────────────────────────────────┘   └─────────────────────┘   └──────────────────────────────┘
 ```
 
