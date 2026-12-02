@@ -225,6 +225,13 @@ scrape_configs:
         labels:
           node: ocra
 
+  - job_name: fileswap
+    scrape_interval: 30s
+    static_configs:
+      - targets: ["100.107.52.17:9465"]
+        labels:
+          node: ocra
+
   # ── Automation stack request counts (Productivity_Tools) ───────
   # Owned by the automation agent, not this repo. These targets stay
   # commented out until that side exposes /metrics:
