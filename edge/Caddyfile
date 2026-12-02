@@ -31,6 +31,23 @@
 	reverse_proxy 100.107.52.17:8093
 }
 
+# --- FileSwap ---
+{$NOIP_HOSTNAME}:8444 {
+	reverse_proxy 100.107.52.17:7341
+}
+
+# --- FileSwap at its own domain ---
+# Sites with their own hostname all share port 443: Caddy picks the site by
+# the name the browser asked for, so a new service needs a DNS name and a
+# block here, not a new port. Caddy gets a certificate for each name itself.
+www.fileswap.zip {
+	reverse_proxy 100.107.52.17:7341
+}
+
+fileswap.zip {
+	redir https://www.fileswap.zip{uri} permanent
+}
+
 # ── Template for the next service ──────────────────────────────────
 # Ports 8444-8448 are already forwarded on the router (see
 # edge/README.md and docker-compose.yaml's `caddy.ports`) as a reserved

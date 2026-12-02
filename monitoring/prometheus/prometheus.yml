@@ -192,11 +192,12 @@ scrape_configs:
           meter: shelly-psu
 
   # ── CyberPower S175UC UPS (Phase 4 — battery backup monitoring) ─
-  # Physically connected via USB to Aery (the always-on node closest to the
-  # UPS — see docs/nut-ups-monitoring.md for why). NUT's own client-server
-  # model means Ocra needs no physical access to that USB cable:
-  # nut_exporter (running here on Ocra, same Docker bridge network as
-  # shelly-exporter) queries Aery's `upsd` remotely over Tailscale on port
+  # Physically connected via USB to Sadida — moved here from Aery in
+  # 2026-11 once Aery started moving toward an idle-managed suspend policy
+  # (see docs/nut-ups-monitoring.md for the full history and why). NUT's
+  # own client-server model means Ocra needs no physical access to that USB
+  # cable: nut_exporter (running here on Ocra, same Docker bridge network as
+  # shelly-exporter) queries Sadida's `upsd` remotely over Tailscale on port
   # 3493 — NUT's own protocol, unrelated to this HTTP scrape.
   #
   # Deliberately NOT `node: aery` — this UPS's battery backs whichever
@@ -221,6 +222,13 @@ scrape_configs:
   - job_name: control-api
     static_configs:
       - targets: ["100.107.52.17:8090"]
+        labels:
+          node: ocra
+
+  - job_name: fileswap
+    scrape_interval: 30s
+    static_configs:
+      - targets: ["100.107.52.17:9465"]
         labels:
           node: ocra
 
