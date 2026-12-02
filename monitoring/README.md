@@ -160,14 +160,15 @@ numbers instead of a fleet total).
 A CyberPower S175UC UPS wired into a subset of the fleet (Sadida/Sram/Sacro/
 Aery, physically near the UPS, not Ocra). Unlike the Shelly, this is a real
 battery backup, not just a meter — see `docs/nut-ups-monitoring.md` for the
-full write-up (why the USB cable lives on Aery, not Ocra, and what NUT's
+full write-up (why the USB cable lives on Sadida, not Ocra, and what NUT's
 client-server split means here).
 
 ```bash
-ansible-playbook ansible/playbooks/nut-ups.yml   # provisions Aery's side
+ansible-playbook ansible/playbooks/nut-ups.yml   # provisions Sadida's side
 ```
 
-Then set `NUT_UPS_HOST` in `.env` (Aery's Tailscale IP) before step 3 below.
+Then set `NUT_UPS_HOST` in `.env` (Sadida's Tailscale IP, `100.123.206.35`)
+before step 3 below.
 
 ### 3. Configure and launch
 

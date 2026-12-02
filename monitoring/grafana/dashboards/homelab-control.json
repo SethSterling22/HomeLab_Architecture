@@ -1694,7 +1694,7 @@
       "id": 76,
       "type": "state-timeline",
       "title": "UPS status history (mains vs battery)",
-      "description": "Green = mains power confirmed present at this UPS. Gaps ('No data') mean nut_exporter could not reach Aery's upsd — check Aery is up and the USB cable is seated. Red = confirmed running on battery, a real localized outage for whatever is wired into this UPS.",
+      "description": "Green = mains power confirmed present at this UPS. Gaps ('No data') mean nut_exporter could not reach Sadida's upsd — check Sadida is up and the USB cable is seated. Red = confirmed running on battery, a real localized outage for whatever is wired into this UPS.",
       "datasource": { "type": "prometheus", "uid": "homelab-prometheus" },
       "gridPos": { "h": 9, "w": 12, "x": 12, "y": 112 },
       "targets": [

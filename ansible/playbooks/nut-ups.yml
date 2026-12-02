@@ -1,7 +1,7 @@
 ---
 # ansible/playbooks/nut-ups.yml
 #
-# Installs NUT (Network UPS Tools) server on Aery, reading the CyberPower
+# Installs NUT (Network UPS Tools) server on Sadida, reading the CyberPower
 # S175UC UPS over USB, and exposes its status to the network (upsd on
 # :3493) so Ocra's nut_exporter can scrape it remotely. See
 # docs/nut-ups-monitoring.md for the full client-server explanation of why
@@ -12,25 +12,30 @@
 #   ansible-playbook ansible/playbooks/nut-ups.yml
 #
 # Prerequisite: the UPS's USB cable must already be physically plugged into
-# Aery before this runs. The "Confirm the UPS is visible on USB" task warns
+# Sadida before this runs. The "Confirm the UPS is visible on USB" task warns
 # (but does not fail) if it isn't found — the driver start further down
 # will fail loudly in that case, which is the real signal to go check the
 # cable.
 #
-# Why Aery specifically: it is one of the always-on nodes physically close
-# to the UPS (the others being Sadida and Sram), and running Nextcloud
-# already makes it the node that benefits most from any future graceful-
-# shutdown-on-outage work.
+# MOVED here from Aery (2026-11): Aery is being switched from always-on to
+# an idle-managed suspend policy (see monitoring/README.md, "Idle
+# auto-shutdown"), which makes it a bad home for infrastructure that needs
+# to be reachable at all times. Sadida is the most fundamentally
+# un-suspendable node in the fleet — it's the Proxmox hypervisor itself AND
+# the k3s control-plane — so it's the new home for upsd. If the UPS's
+# physical outlets you care about ever change, re-evaluate this placement;
+# it isn't about distance to the UPS, it's about which node can never go
+# to sleep.
 #
 # Scope note: this playbook ONLY sets up read-only network monitoring
 # (upsd + the usbhid-ups driver). It deliberately does NOT configure
-# upsmon / automatic shutdown on Aery or any other node — coordinated
+# upsmon / automatic shutdown on Sadida or any other node — coordinated
 # graceful shutdown across the fleet on a real outage was explicitly
 # deferred as a bigger, separate step. See "Not done yet" in
 # docs/nut-ups-monitoring.md if that gets picked up later.
 
-- name: Install and configure NUT server (upsd) on Aery for the CyberPower UPS
-  hosts: aery
+- name: Install and configure NUT server (upsd) on Sadida for the CyberPower UPS
+  hosts: sadida
   become: true
 
   vars:

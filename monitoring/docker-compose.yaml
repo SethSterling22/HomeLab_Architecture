@@ -273,10 +273,12 @@ services:
   nut-exporter:
     # Bridges the CyberPower S175UC UPS's status into Prometheus text format,
     # via NUT (Network UPS Tools). The UPS itself is wired via USB into
-    # Aery, NOT into Ocra — Aery is physically close to the UPS, Ocra is not
+    # Sadida, NOT into Ocra — Sadida is physically close to the UPS and,
+    # unlike Aery (moved off this role in 2026-11 once Aery started moving
+    # toward an idle-managed suspend policy), can never itself be asleep
     # (see docs/nut-ups-monitoring.md). NUT's client-server model means this
     # container never touches USB: it makes an OUTBOUND network call to
-    # Aery's own `upsd` on port 3493 (NUT's own protocol, unrelated to
+    # Sadida's own `upsd` on port 3493 (NUT's own protocol, unrelated to
     # HTTP/Prometheus), so — unlike control-api — it needs no special
     # networking and runs on the default bridge network, same as
     # shelly-exporter above.
