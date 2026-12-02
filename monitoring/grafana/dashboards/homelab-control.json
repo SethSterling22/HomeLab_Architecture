@@ -92,7 +92,7 @@
         "colorMode": "background",
         "graphMode": "none",
         "justifyMode": "auto",
-        "text": { "titleSize": 20, "valueSize": 24 }
+        "text": { "titleSize": 14, "valueSize": 16 }
       },
       "fieldConfig": {
         "defaults": {
