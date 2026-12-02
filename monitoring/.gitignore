@@ -10,3 +10,6 @@
 # and the placeholder would be dropped.
 secrets/*
 !secrets/.gitkeep
+monitoring/.env.bkp
+monitoring/shelly-gen4-exporter/listener.out
+monitoring/shelly-gen4-exporter/shelly-debug.log
