@@ -124,6 +124,17 @@ ssh-keyscan sram xelor sacro > ./secrets/known_hosts
 
 # kubeconfig for draining (edit server: to Sadida's tailnet address)
 scp sadida:/etc/rancher/k3s/k3s.yaml ./secrets/kubeconfig
+
+# REQUIRED: chown the private key to the container's `control` user, not
+# your own host user. This is a bind mount, so the file keeps its host
+# UID/GID as-is — the container does NOT remap it just because the target
+# path is under /home/control. If skipped, OpenSSH refuses to load the key
+# inside the container ("Load key ... Permission denied"), and EVERY
+# shutdown/suspend call silently fails for EVERY node (wake still works,
+# since it needs no SSH) — confirm the exact UID/GID first, since they're
+# baked into control-api's Dockerfile and could change:
+docker compose exec control-api id   # e.g. uid=1001(control) gid=999(control)
+sudo chown 1001:999 ./secrets/control_id_ed25519
 ```
 
 ### 2b. Set up the Shelly power meter (Phase 3, optional but recommended)

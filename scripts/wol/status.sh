@@ -24,6 +24,10 @@ declare -A NODES=(
   # is a plain DHCP lease, not a reservation, so it's addressed the same
   # drift-proof way as Ocra above.
   [omarchy]="100.72.211.80"
+  # Raw Tailscale IPs — two Raspberry Pis (added 2026-12), same drift-proof
+  # reasoning as Ocra/Omarchy above (plain DHCP on the LAN side).
+  [erizo]="100.81.114.43"
+  [panda]="100.68.253.40"
 )
 declare -A NODE_ROLES=(
   [sadida]="Proxmox VE · k3s master · Ollama (local, GPU)"
@@ -33,6 +37,8 @@ declare -A NODE_ROLES=(
   [xelor]="k3s worker · staging / CI (on-demand)"
   [sacro]="k3s worker · observability (on-demand)"
   [omarchy]="Personal workstation (Omarchy/Arch) · not a k3s member"
+  [erizo]="Raspberry Pi · not a k3s member"
+  [panda]="Raspberry Pi · not a k3s member"
 )
 declare -A NODE_TIER=(
   [sadida]="always"
@@ -42,6 +48,8 @@ declare -A NODE_TIER=(
   [xelor]="ondemand"
   [sacro]="ondemand"
   [omarchy]="ondemand"
+  [erizo]="ondemand"
+  [panda]="ondemand"
 )
 
 # Ollama runs locally on Sadida (host service, not a pod).
@@ -128,7 +136,7 @@ print_ollama_status() {
 main() {
   print_header
 
-  for node in sadida aery sram ocra xelor sacro omarchy; do
+  for node in sadida aery sram ocra xelor sacro omarchy erizo panda; do
     check_node "$node"
   done
 

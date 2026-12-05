@@ -135,6 +135,25 @@ services:
       - ../scripts/wol:/opt/homelab/scripts/wol:ro
       # SSH key used by shutdown.sh to reach the nodes. Use a DEDICATED key
       # whose authorized_keys entry is restricted to the shutdown command.
+      #
+      # OWNERSHIP GOTCHA (hit 2026-12): this is a bind mount, so the file
+      # keeps whatever numeric UID/GID it has on the HOST — it is NOT
+      # remapped to the container's `control` user just because the target
+      # path is under /home/control. OpenSSH refuses to load a private key
+      # unless its permissions are 600 (or 400) AND the process reading it
+      # is the actual owner. The Dockerfile creates `control` at a fixed
+      # UID/GID (currently 1001:999 — confirm with
+      # `docker compose exec control-api id`), which will NOT match your
+      # host user's UID (commonly 1000) unless you chown it explicitly:
+      #   sudo chown 1001:999 ./secrets/control_id_ed25519
+      # Symptom if this is wrong: every shutdown/suspend call fails with
+      # `Load key "/home/control/.ssh/id_ed25519": Permission denied` in
+      # `docker compose logs control-api`, even though `ls -la` on the host
+      # shows correct 600 permissions and ssh-copy-id confirms the key IS
+      # authorized on the target node. Wake is unaffected (no SSH involved),
+      # which is what makes this gotcha confusing — only shutdown/suspend
+      # break, for every node, and curl against /control still returns
+      # "ok":true because the dispatch is fire-and-forget (see server.js).
       - ${CONTROL_API_SSH_KEY:-./secrets/control_id_ed25519}:/home/control/.ssh/id_ed25519:ro
       - ${CONTROL_API_KNOWN_HOSTS:-./secrets/known_hosts}:/home/control/.ssh/known_hosts:ro
       # kubeconfig so shutdown.sh can drain nodes before powering them off.

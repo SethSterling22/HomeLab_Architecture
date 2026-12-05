@@ -85,6 +85,12 @@ const NODES = {
   // for seth, not a lab-wide outage, so it gets wake+shutdown enabled by
   // default like sram/xelor/sacro rather than gated behind an env var.
   omarchy: { wake: true, shutdown: true, tier: "on_demand", note: "personal workstation (Omarchy/Arch), not a k3s member" },
+  // Two Raspberry Pis, added 2026-12 — same reasoning as omarchy: personal/
+  // auxiliary devices, not lab compute nodes, so wake+shutdown default to
+  // enabled rather than gated. Confirmed `Wake-on: g` on eth0 via ethtool
+  // before adding either of these.
+  erizo: { wake: true, shutdown: true, tier: "on_demand", note: "Raspberry Pi, not a k3s member" },
+  panda: { wake: true, shutdown: true, tier: "on_demand", note: "Raspberry Pi, not a k3s member" },
 };
 
 // Apply per-node environment overrides (CONTROL_API_ALLOW_SHUTDOWN_<NODE>).

@@ -10,7 +10,15 @@
 #   ./scripts/wol/wake.sh aery
 #   ./scripts/wol/wake.sh sadida
 #   ./scripts/wol/wake.sh omarchy
+#   ./scripts/wol/wake.sh erizo
+#   ./scripts/wol/wake.sh panda
 #   ./scripts/wol/wake.sh all
+#
+# Erizo and Panda (two Raspberry Pis, added 2026-12) are on the same LAN
+# switch as everything else. Both confirmed `Supports Wake-on: pumbag` /
+# `Wake-on: g` on eth0 via ethtool — real WOL support, not assumed. Like
+# Omarchy, they are personal/auxiliary devices, not k3s members, and are
+# EXCLUDED from the "all" sweep below — wake them by name.
 #
 # Sadida (the Proxmox hypervisor + k3s master + GPU/Ollama host) was added
 # 2026-08 — WOL support is UNVERIFIED (no confirmed poweroff+wake round
@@ -61,6 +69,13 @@ declare -A NODE_MACS=(
   # enp6s0 on Omarchy (seth's personal workstation), confirmed via `ip link
   # show`. Not bridged/virtual — the real Ethernet NIC.
   [omarchy]="04:42:1a:f0:8b:1c"
+  # eth0 (wired) — both Pis also have wlan0 up with its own IP, but WOL
+  # needs the wired MAC specifically (magic packets are L2 broadcasts, and
+  # wlan0 does not sit on the same broadcast domain the way eth0 does — see
+  # "How WOL Works" in scripts/wol/README.md). Confirmed via `ip a` on each
+  # Pi itself.
+  [erizo]="b8:27:eb:55:4e:94"
+  [panda]="b8:27:eb:a6:de:41"
 )
 declare -A NODE_IPS=(
   [sram]="100.87.145.104"
@@ -91,6 +106,11 @@ declare -A NODE_IPS=(
   # (doesn't affect WOL itself, which only needs the MAC, but keeps direct
   # LAN access predictable if you ever need it).
   [omarchy]="100.72.211.80"
+  # Raw Tailscale IPs — same reasoning as every other node: both Pis get
+  # their LAN address via plain DHCP (no reservation), so Tailscale is the
+  # stable address to target.
+  [erizo]="100.81.114.43"
+  [panda]="100.68.253.40"
 )
 declare -A NODE_TAGS=(
   [sram]="worker 24/7"
@@ -100,6 +120,8 @@ declare -A NODE_TAGS=(
   [aery]="24/7 · Nextcloud (idle-managed)"
   [sadida]="24/7 · Proxmox + k3s master + GPU (WOL unverified)"
   [omarchy]="on-demand · personal workstation (not a k3s node)"
+  [erizo]="on-demand · Raspberry Pi (not a k3s node)"
+  [panda]="on-demand · Raspberry Pi (not a k3s node)"
 )
 
 BROADCAST="192.168.68.255"
@@ -175,7 +197,7 @@ usage() {
   echo -e "  ${BOLD}Usage:${NC} $0 <node|all>"
   echo ""
   echo "  Available nodes:"
-  for n in sram ocra xelor sacro aery sadida omarchy; do
+  for n in sram ocra xelor sacro aery sadida omarchy erizo panda; do
     local mac="${NODE_MACS[$n]:-not configured}"
     printf "    ${BLUE}%-8s${NC}  %-18s  %-20s  %s\n" \
       "$n" "${NODE_IPS[$n]}" "$mac" "${NODE_TAGS[$n]}"

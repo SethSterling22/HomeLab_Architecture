@@ -198,7 +198,9 @@
               { "id": "sram", "label": "Sram (24/7 worker)", "value": "sram" },
               { "id": "aery", "label": "Aery (24/7 · Nextcloud, idle-managed — defaults to Suspend)", "value": "aery" },
               { "id": "sadida", "label": "Sadida (hypervisor + k3s master + GPU — blocked by default, both actions)", "value": "sadida" },
-              { "id": "omarchy", "label": "Omarchy (on-demand, personal workstation)", "value": "omarchy" }
+              { "id": "omarchy", "label": "Omarchy (on-demand, personal workstation)", "value": "omarchy" },
+              { "id": "erizo", "label": "Erizo (on-demand, Raspberry Pi)", "value": "erizo" },
+              { "id": "panda", "label": "Panda (on-demand, Raspberry Pi)", "value": "panda" }
             ],
             "section": ""
           }

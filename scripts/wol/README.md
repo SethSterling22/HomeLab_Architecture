@@ -24,6 +24,8 @@ Scripts for remote power management of all cluster nodes from Sadida.
 | aery | 100.98.226.8 (Tailscale) | 30:65:ec:1d:fe:f7 | `systemctl suspend` (choice, not a limitation — faster resume for a personal-services node; excluded from `all`) | Yes (idle-managed) |
 | sadida | 100.123.206.35 (Tailscale) | 08:8f:c3:59:e9:9d | `shutdown -h now` (blocked unless `CONTROL_API_ALLOW_SHUTDOWN_SADIDA=true`; WOL unverified) | Yes |
 | omarchy | 100.72.211.80 (Tailscale — LAN IP `192.168.68.111` is a plain DHCP lease, not reserved) | 04:42:1a:f0:8b:1c | `shutdown -h now` | No |
+| erizo | 100.81.114.43 (Tailscale — LAN IP is a plain DHCP lease, not reserved) | b8:27:eb:55:4e:94 (eth0) | `shutdown -h now`, suspend confirmed working via `--mode=suspend` | No |
+| panda | 100.68.253.40 (Tailscale — LAN IP is a plain DHCP lease, not reserved) | b8:27:eb:a6:de:41 (eth0) | `shutdown -h now`, suspend confirmed working via `--mode=suspend` | No |
 
 > **Omarchy** is seth's personal workstation, added 2026-10. It is **not**
 > plugged into the same switch as Sadida — it connects to the router that
@@ -34,6 +36,17 @@ Scripts for remote power management of all cluster nodes from Sadida.
 > **not** a k3s member and is deliberately excluded from `shutdown.sh all`
 > (a blanket sweep of lab nodes shouldn't power off a personal desktop as a
 > side effect) — wake/shut it down by name instead.
+
+> **Erizo and Panda** are two Raspberry Pis, added 2026-12. Both have
+> `eth0` AND `wlan0` up simultaneously (confirmed via `ip a` on each) — the
+> MAC used for WOL is always `eth0` (the wired one), since `wlan0` does not
+> sit on the same L2 broadcast domain. `ethtool eth0 | grep -i wake`
+> confirmed `Supports Wake-on: pumbag` / `Wake-on: g` on both before either
+> was wired into `wake.sh`/`shutdown.sh` — same discipline as Aery, don't
+> promise WOL/suspend without checking first. SSH user on each matches its
+> own hostname (`erizo`, `panda`), not `seth`. Both are **not** k3s members
+> and are deliberately excluded from `shutdown.sh all`, same reasoning as
+> Omarchy — wake/shut down/suspend by name instead.
 
 > **Ocra's IP is its Tailscale address, not a LAN IP.** Ocra is the only
 > WiFi-connected node here (everything else is Ethernet), and its LAN DHCP
@@ -96,7 +109,13 @@ chmod 440 /etc/sudoers.d/shutdown
  
 ### Sacro and Aery — additional suspend permission
 
-Two different nodes use `systemctl suspend` instead of `shutdown -h now`, for two unrelated reasons:
+> **Erizo and Panda also have this sudoers line** (added 2026-12, same
+> `systemctl suspend` NOPASSWD entry) so `--mode=suspend` works for them
+> too — their *default* mode is still full poweroff (`shutdown -h now`),
+> suspend is opt-in via the flag, unlike Sacro/Aery below where it's the
+> default.
+
+Two different nodes use `systemctl suspend` instead of `shutdown -h now` **by default**, for two unrelated reasons:
 
 - **Sacro** has an **InsydeH20 BIOS** that does not maintain power to the NIC after a full poweroff (S5) or hibernate (S4). WOL magic packets are only received when the machine is in **suspend (S3)**, which keeps a small current running to RAM and the network card. This is a permanent hardware limitation — there is no driver-level fix.
 - **Aery** has no such limitation — its `alx` driver's WOL support was fixed via the DKMS patch in `docs/aery-wol-alx-fix.md`, and both full-poweroff+WOL and suspend+WOL round-trips are confirmed working. Suspend was chosen deliberately (2026-11) over full poweroff because it resumes much faster (8s vs. 42s) — a better fit for a personal-services node (Nextcloud) under idle-management. See `monitoring/README.md`, "Before enabling Aery specifically", for the full history.
