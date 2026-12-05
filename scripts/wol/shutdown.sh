@@ -177,6 +177,16 @@ shutdown_node() {
     err "sacro cannot be fully powered off — WOL never arrives after a real poweroff on this hardware (confirmed BIOS/board limitation). Use suspend instead (the default for this node if you omit --mode)."
   fi
 
+  # Xelor incident, 2026-12: a real suspend+wake test hung on resume —
+  # neither WOL nor repeated wake attempts recovered it, requiring a full
+  # physical power disconnect/reconnect. Unlike sacro (packet never
+  # arrives), this looks like a resume-from-S3 bug in Xelor's own
+  # hardware/kernel. Full poweroff is unaffected and remains Xelor's
+  # default — see scripts/wol/README.md for the write-up.
+  if [[ "$node" == "xelor" && "$requested_mode" == "suspend" ]]; then
+    err "xelor must not be suspended — a 2026-12 test hung on resume and required a physical power cycle to recover (see scripts/wol/README.md). Full poweroff (the default for this node) is unaffected."
+  fi
+
   # Resolve the effective mode: an explicit --mode wins; otherwise fall back
   # to each node's own default. sacro: hardware-forced (see above). aery:
   # a DELIBERATE CHOICE (2026-11), not a limitation — both a full-poweroff

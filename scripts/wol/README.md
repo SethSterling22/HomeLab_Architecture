@@ -114,6 +114,19 @@ chmod 440 /etc/sudoers.d/shutdown
 > too — their *default* mode is still full poweroff (`shutdown -h now`),
 > suspend is opt-in via the flag, unlike Sacro/Aery below where it's the
 > default.
+>
+> **⚠️ Xelor also has this sudoers line, but DO NOT USE `--mode=suspend`
+> on it (2026-12 incident).** A real test via the Control API/dashboard
+> suspended Xelor successfully, but it never woke back up — neither a WOL
+> magic packet nor repeated wake attempts recovered it, and it required a
+> full physical power disconnect/reconnect to come back. This looks like a
+> resume-from-S3 bug specific to Xelor's hardware/kernel (different from
+> Aery's issue, which was "packet never arrives" — here the packet likely
+> arrives but the resume itself hangs). Root cause not yet investigated.
+> Full poweroff (`shutdown -h now`, Xelor's actual default) is unaffected
+> and safe to keep using. Do not remove the sudoers line (harmless by
+> itself), but avoid selecting "Suspend" for Xelor anywhere until this is
+> debugged — see the Known gaps section.
 
 Two different nodes use `systemctl suspend` instead of `shutdown -h now` **by default**, for two unrelated reasons:
 

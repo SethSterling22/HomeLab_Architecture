@@ -251,6 +251,15 @@ async function handleShutdown(res, node, skipDrain, mode = "shutdown") {
       error: "sacro cannot be fully powered off — WOL never arrives after a real poweroff on this hardware. Use 'suspend' instead.",
     });
   }
+  // Xelor incident, 2026-12: see shutdown.sh's matching check and
+  // scripts/wol/README.md. Fail fast here with a clear message instead of
+  // letting shutdown.sh's own refusal surface as an opaque error later.
+  if (node === "xelor" && mode === "suspend") {
+    return send(res, 400, {
+      ok: false,
+      error: "xelor must not be suspended — a 2026-12 test hung on resume and required a physical power cycle. Use 'shutdown' instead (the default for this node).",
+    });
+  }
 
   // --yes is mandatory here: the script prompts on a TTY and this caller has no TTY.
   const args = [node, "--yes", `--mode=${mode}`];
