@@ -191,7 +191,7 @@
             "uid": "node",
             "title": "Node",
             "type": "select",
-            "value": "xelor",
+            "value": "",
             "options": [
               { "id": "xelor", "label": "Xelor (on-demand)", "value": "xelor" },
               { "id": "sacro", "label": "Sacro (on-demand — Suspend only, 'Shut down' rejected)", "value": "sacro" },
